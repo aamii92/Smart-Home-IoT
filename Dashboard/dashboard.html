@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ухаалаг гэр</title>
+<style>
+:root{--bg:#f3f5f1;--card:#fff;--ink:#1d2b24;--mut:#66756d;--line:#d9e0da;--acc:#2f7d4f;--warm:#e0a526;--bad:#c2452d;--wood:#b98a56}
+@media (prefers-color-scheme:dark){:root{--bg:#141a17;--card:#1d2621;--ink:#e8efe9;--mut:#93a39a;--line:#2d3a33;--acc:#5fc287;--warm:#f0bd4a;--bad:#ef7458;--wood:#c9985f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:4px solid var(--wood)}
+h1{margin:0;font-size:1.25rem}
+.badges{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.badge{padding:3px 10px;border-radius:99px;border:1px solid var(--line);font-size:.85rem;color:var(--mut)}
+.badge.ok{color:var(--acc);border-color:var(--acc)}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--warm);outline-offset:2px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;padding:18px 20px;max-width:1100px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h2{margin:0 0 6px;font-size:.95rem;font-weight:600;color:var(--mut)}
+.big{font-size:2.6rem;font-weight:700;line-height:1.1}
+.big small{font-size:1.1rem;font-weight:500;color:var(--mut)}
+.row{display:flex;justify-content:space-between;gap:8px;margin-top:6px;color:var(--mut);font-size:.92rem}
+.row b{color:var(--ink);font-weight:600}
+.seg{display:flex;margin-top:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:transparent}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--acc);color:#fff}
+canvas{width:100%;height:56px;display:block;margin-top:8px}
+input[type=range]{width:100%;accent-color:var(--acc);margin-top:10px}
+.state{display:inline-block;padding:2px 10px;border-radius:6px;font-weight:600;background:var(--line)}
+.state.on{background:var(--acc);color:#fff}.state.bad{background:var(--bad);color:#fff}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:420px;width:92%}
+dialog label{display:block;margin:10px 0 4px;font-size:.9rem;color:var(--mut)}
+dialog input{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.err{color:var(--bad);font-size:.9rem;min-height:1.2em}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ухаалаг гэрийн макет</h1>
+  <div class="badges">
+    <span class="badge" id="bConn">Сервертэй холбогдоогүй</span>
+    <span class="badge" id="bDev">Төхөөрөмж: --</span>
+    <button id="btnSet">Тохиргоо</button>
+  </div>
+</header>
+<main>
+  <section class="card"><h2>Температур</h2>
+    <div class="big"><span id="t">--</span><small> °C</small></div><canvas id="cT"></canvas></section>
+  <section class="card"><h2>Чийгшил</h2>
+    <div class="big"><span id="h">--</span><small> %</small></div><canvas id="cH"></canvas></section>
+
+  <section class="card"><h2>Сэнс</h2>
+    <span class="state" id="fanS">--</span>
+    <div class="seg" data-cmd="fan"><button data-v="AUTO">Автомат</button><button data-v="ON">Асаах</button><button data-v="OFF">Унтраах</button></div>
+    <div class="row"><span>Автомат асах температур</span><b><span id="thrV">30.0</span> °C</b></div>
+    <input type="range" id="thr" min="20" max="40" step="0.5" value="30" aria-label="Сэнс асах температур">
+    <div class="row"><span>Гүйдэл</span><b id="cur">--</b></div>
+  </section>
+
+  <section class="card"><h2>Гэрэл</h2>
+    <span class="state" id="lampS">--</span>
+    <div class="seg" data-cmd="lamp"><button data-v="AUTO">Автомат</button><button data-v="ON">Асаах</button><button data-v="OFF">Унтраах</button></div>
+    <div class="row"><span>Өрөөний гэрэлтэлт</span><b id="dark">--</b></div>
+    <div class="row"><span>Хөдөлгөөн</span><b id="motion">--</b></div>
+  </section>
+
+  <section class="card"><h2>Хаалга</h2>
+    <span class="state" id="doorS">--</span>
+    <div class="row"><span>Ойртсон зай</span><b id="dist">--</b></div>
+  </section>
+
+  <section class="card"><h2>Агаарын чанар (MQ-135)</h2>
+    <span class="state" id="gasS">--</span>
+    <div class="row"><span>Утга / суурь</span><b id="gas">--</b></div>
+    <div class="seg" data-cmd="mute"><button data-v="0">Дохио идэвхтэй</button><button data-v="1">Дохио хаах</button></div>
+    <div class="row"><span>WiFi дохио</span><b id="rssi">--</b></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="frm">
+    <h2 style="margin:0 0 4px">Холболтын тохиргоо</h2>
+    <label for="fHost">HiveMQ host</label><input id="fHost" placeholder="xxxx.s1.eu.hivemq.cloud" autocomplete="off">
+    <label for="fUser">Хэрэглэгчийн нэр</label><input id="fUser" autocomplete="off">
+    <label for="fPass">Нууц үг</label><input id="fPass" type="password" autocomplete="off">
+    <label for="fBase">Topic нэр (ESP32 кодтой яг ижил)</label><input id="fBase" placeholder="smarthome/mn-demo-xxxx" autocomplete="off">
+    <p class="err" id="err"></p>
+    <button type="submit" id="save">Хадгалаад холбогдох</button>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const LS = "smarthome-cfg";
+let client = null, cfg = {};
+try { cfg = JSON.parse(localStorage.getItem(LS) || "{}"); } catch (e) {}
+const hist = { t: [], h: [] };
+
+function setState(el, text, cls){ el.textContent = text; el.className = "state" + (cls ? " " + cls : ""); }
+function mark(cmd, val){
+  document.querySelectorAll('.seg[data-cmd="'+cmd+'"] button').forEach(b => b.classList.toggle("on", b.dataset.v === String(val)));
+}
+function spark(canvas, data){
+  const r = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * r; canvas.height = h * r;
+  const c = canvas.getContext("2d"); c.scale(r, r); c.clearRect(0, 0, w, h);
+  if (data.length < 2) return;
+  const mn = Math.min(...data) - 0.5, mx = Math.max(...data) + 0.5;
+  c.strokeStyle = getComputedStyle(document.body).getPropertyValue("--acc"); c.lineWidth = 2; c.beginPath();
+  data.forEach((v, i) => { const x = i / (data.length - 1) * w, y = h - (v - mn) / (mx - mn) * (h - 6) - 3; i ? c.lineTo(x, y) : c.moveTo(x, y); });
+  c.stroke();
+}
+function render(d){
+  $("t").textContent = d.t == null ? "--" : d.t.toFixed(1);
+  $("h").textContent = d.h == null ? "--" : d.h.toFixed(0);
+  if (d.t != null){ hist.t.push(d.t); if (hist.t.length > 60) hist.t.shift(); spark($("cT"), hist.t); }
+  if (d.h != null){ hist.h.push(d.h); if (hist.h.length > 60) hist.h.shift(); spark($("cH"), hist.h); }
+  setState($("fanS"), d.fan ? "Ажиллаж байна" : "Зогссон", d.fan ? "on" : "");
+  setState($("lampS"), d.lamp ? "Асаалттай" : "Унтраалттай", d.lamp ? "on" : "");
+  setState($("doorS"), d.door ? "Нээлттэй" : "Хаалттай", d.door ? "on" : "");
+  mark("fan", d.fanMode); mark("lamp", d.lampMode); mark("mute", d.mute);
+  $("thrV").textContent = d.thr.toFixed(1); $("thr").value = d.thr;
+  $("cur").textContent = d.cur == null ? "--" : d.cur.toFixed(0) + " мА (" + (d.vbus == null ? "--" : d.vbus.toFixed(2)) + " В)";
+  $("dark").textContent = d.dark ? "Харанхуй" : "Гэрэлтэй";
+  $("motion").textContent = d.motion ? "Илэрсэн" : "Байхгүй";
+  $("dist").textContent = d.dist == null || d.dist < 0 ? "--" : d.dist + " см";
+  $("gas").textContent = d.gasReady ? d.gas + " / " + d.gasBase : d.gas + " (халж байна)";
+  if (!d.gasReady) setState($("gasS"), "Халж байна", ""); else setState($("gasS"), d.gasAlarm ? "Анхааруулга" : "Хэвийн", d.gasAlarm ? "bad" : "on");
+  $("rssi").textContent = d.rssi + " dBm";
+}
+function send(cmd, val){
+  if (client && client.connected) client.publish(cfg.base + "/cmd/" + cmd, String(val), { retain: true });
+}
+function connect(){
+  if (client) client.end(true);
+  if (typeof mqtt === "undefined"){ $("bConn").textContent = "MQTT сан ачаалагдсангүй (интернэт шалга)"; return; }
+  if (!cfg.host){ $("dlg").showModal(); return; }
+  $("bConn").textContent = "Холбогдож байна..."; $("bConn").className = "badge";
+  client = mqtt.connect("wss://" + cfg.host + ":8884/mqtt", {
+    username: cfg.user, password: cfg.pass, clientId: "web-" + Math.random().toString(16).slice(2, 8), reconnectPeriod: 3000
+  });
+  client.on("connect", () => {
+    $("bConn").textContent = "Сервертэй холбогдсон"; $("bConn").className = "badge ok";
+    client.subscribe([cfg.base + "/telemetry", cfg.base + "/status"]);
+  });
+  client.on("close", () => { $("bConn").textContent = "Холболт тасарсан"; $("bConn").className = "badge"; });
+  client.on("error", e => { $("bConn").textContent = "Алдаа: нэр/нууц үг эсвэл host-оо шалга"; });
+  client.on("message", (topic, msg) => {
+    if (topic.endsWith("/status")){ const on = msg.toString() === "online"; $("bDev").textContent = "Төхөөрөмж: " + (on ? "онлайн" : "офлайн"); $("bDev").className = "badge" + (on ? " ok" : ""); }
+    else { try { render(JSON.parse(msg.toString())); } catch (e) {} }
+  });
+}
+document.querySelectorAll(".seg").forEach(seg => seg.addEventListener("click", e => {
+  if (e.target.tagName === "BUTTON") send(seg.dataset.cmd, e.target.dataset.v);
+}));
+let thrTimer; $("thr").addEventListener("input", e => { $("thrV").textContent = (+e.target.value).toFixed(1); clearTimeout(thrTimer); thrTimer = setTimeout(() => send("thr", e.target.value), 400); });
+$("btnSet").onclick = () => { $("fHost").value = cfg.host || ""; $("fUser").value = cfg.user || ""; $("fPass").value = cfg.pass || ""; $("fBase").value = cfg.base || ""; $("dlg").showModal(); };
+$("frm").addEventListener("submit", () => {
+  cfg = { host: $("fHost").value.trim(), user: $("fUser").value.trim(), pass: $("fPass").value, base: $("fBase").value.trim().replace(/\/$/, "") };
+  try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch (e) {}
+  connect();
+});
+connect();
+</script>
+</body>
+</html>
